@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>推し家系図メーカー</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Noto Sans JP", sans-serif;
+  background: #fff7fb;
+  color: #333;
+}
+
+.wrap {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+h1 {
+  text-align: center;
+  margin: 8px 0 6px;
+  font-size: 28px;
+}
+
+.sub {
+  text-align: center;
+  color: #777;
+  margin: 0 0 24px;
+}
+
+.card {
+  background: white;
+  border-radius: 20px;
+  padding: 20px;
+  margin: 14px 0;
+  box-shadow: 0 5px 18px rgba(0,0,0,.07);
+}
+
+label {
+  font-weight: 700;
+  display: block;
+  margin-bottom: 8px;
+}
+
+input,
+select,
+button {
+  width: 100%;
+  font: inherit;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+input,
+select {
+  border: 1px solid #ddd;
+  background: #fff;
+}
+
+button {
+  border: 0;
+  cursor: pointer;
+  font-weight: 700;
+  background: #222;
+  color: white;
+  margin-top: 10px;
+}
+
+button.secondary {
+  background: #eee;
+  color: #333;
+}
+
+.hidden {
+  display: none;
+}
+
+.progress {
+  font-size: 13px;
+  color: #777;
+  margin-bottom: 8px;
+}
+
+.family {
+  display: grid;
+  gap: 10px;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff8fc;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.person .role {
+  width: 92px;
+  font-weight: 700;
+}
+
+.person .name {
+  font-weight: 700;
+}
+
+.share {
+  margin-top: 18px;
+}
+
+.note {
+  font-size: 12px;
+  color: #777;
+  line-height: 1.6;
+}
+</style>
+</head>
+
+<body>
+
+<div class="wrap">
+
+  <!-- 選択画面 -->
+  <section id="setup">
+
+    <h1>🏠 推し家系図メーカー</h1>
+
+    <p class="sub">
+      23人の中から、あなただけの家族を作ろう！
+    </p>
+
+    <div class="card">
+      <label for="myName">あなたの名前</label>
+
+      <input
+        id="myName"
+        type="text"
+        maxlength="30"
+        placeholder="好きな名前を入力"
+      >
+
+      <p class="note">
+        ここで決めた名前が、9枠で「自分」を選んだときに表示されます。
+      </p>
+    </div>
+
+    <div class="card">
+
+      <div class="progress" id="progress">
+        1 / 9
+      </div>
+
+      <label id="roleLabel"></label>
+
+      <select id="memberSelect"></select>
+
+      <button id="nextBtn">
+        次へ
+      </button>
+
+    </div>
+
+  </section>
+
+
+  <!-- 完成画面 -->
+  <section id="result" class="hidden">
+
+    <h1>🏠 オリジナル家系図完成！</h1>
+
+    <div class="card">
+
+      <div id="family" class="family"></div>
+
+      <button id="postBtn" class="share">
+        𝕏 Xに投稿する
+      </button>
+
+      <button id="againBtn" class="secondary">
+        もう一度作る
+      </button>
+
+    </div>
+
+  </section>
+
+</div>
+
+
+<script>
+
+/* =========================
+   メンバー
+========================= */
+
+const members = [
+  "織山尚大",
+  "西村拓哉",
+  "黒田光輝",
+  "檜山光成",
+  "ヴァサイェガ渉",
+  "岩﨑大昇",
+  "井上瑞稀",
+  "中村嶺亜",
+  "猪狩蒼弥",
+  "佐々木大光",
+  "浮所飛貴",
+  "那須雄登",
+  "作間龍斗",
+  "深田竜生",
+  "佐藤龍我",
+  "橋本涼",
+  "矢花黎",
+  "今野大輝",
+  "菅田琳寧",
+  "本髙克樹",
+  "鈴木悠仁",
+  "川﨑星輝",
+  "稲葉通陽"
+];
+
+
+/* =========================
+   9つの枠
+========================= */
+
+const roles = [
+  ["👨", "父"],
+  ["👩", "母"],
+  ["👦", "兄"],
+  ["👧", "姉"],
+  ["👧", "妹"],
+  ["👶", "弟"],
+  ["👴", "祖父"],
+  ["👵", "祖母"],
+  ["🐶", "ペット"]
+];
+
+
+/* =========================
+   状態
+========================= */
+
+let index = 0;
+let selected = {};
+
+
+/* =========================
+   HTML取得
+========================= */
+
+const setup =
+  document.getElementById("setup");
+
+const result =
+  document.getElementById("result");
+
+const myName =
+  document.getElementById("myName");
+
+const progress =
+  document.getElementById("progress");
+
+const roleLabel =
+  document.getElementById("roleLabel");
+
+const memberSelect =
+  document.getElementById("memberSelect");
+
+const nextBtn =
+  document.getElementById("nextBtn");
+
+
+/* =========================
+   選択肢を作る
+   ★ここで全9枠に「自分」を追加
+========================= */
+
+function fillSelect() {
+
+  memberSelect.innerHTML = "";
+
+  // 自分
+  const selfOption =
+    document.createElement("option");
+
+  selfOption.value = "__SELF__";
+  selfOption.textContent = "自分";
+
+  memberSelect.appendChild(selfOption);
+
+
+  // 23人
+  members.forEach(name => {
+
+    const option =
+      document.createElement("option");
+
+    option.value = name;
+    option.textContent = name;
+
+    memberSelect.appendChild(option);
+
+  });
+}
+
+
+/* =========================
+   現在の枠を表示
+========================= */
+
+function showRole() {
+
+  const [emoji, role] =
+    roles[index];
+
+  progress.textContent =
+    `${index + 1} / ${roles.length}`;
+
+  roleLabel.textContent =
+    `${emoji} ${role}を選んでください`;
+
+
+  // 前に選んだものがあれば表示
+  memberSelect.value =
+    selected[role] || "__SELF__";
+
+
+  if (index === roles.length - 1) {
+
+    nextBtn.textContent =
+      "家系図を完成させる！";
+
+  } else {
+
+    nextBtn.textContent =
+      "次へ";
+
+  }
+}
+
+
+/* =========================
+   完成画面
+========================= */
+
+function makeResult() {
+
+  const name =
+    myName.value.trim() || "自分";
+
+  const family =
+    document.getElementById("family");
+
+  family.innerHTML = "";
+
+
+  roles.forEach(([emoji, role]) => {
+
+    const div =
+      document.createElement("div");
+
+    div.className = "person";
+
+
+    let displayName =
+      selected[role];
+
+
+    // 「自分」を選んだ枠は入力した名前にする
+    if (displayName === "__SELF__") {
+
+      displayName = name;
+
+    }
+
+
+    div.innerHTML = `
+      <span class="role">
+        ${emoji} ${role}
+      </span>
+
+      <span class="name"></span>
+    `;
+
+
+    div.querySelector(".name").textContent =
+      displayName;
+
+
+    family.appendChild(div);
+
+  });
+
+
+  setup.classList.add("hidden");
+  result.classList.remove("hidden");
+}
+
+
+/* =========================
+   次へ
+========================= */
+
+nextBtn.addEventListener("click", () => {
+
+  const role =
+    roles[index][1];
+
+
+  // 今の枠の選択を保存
+  selected[role] =
+    memberSelect.value;
+
+
+  if (index < roles.length - 1) {
+
+    index++;
+
+    showRole();
+
+  } else {
+
+    makeResult();
+
+  }
+
+});
+
+
+/* =========================
+   X投稿
+========================= */
+
+document
+  .getElementById("postBtn")
+  .addEventListener("click", () => {
+
+    const name =
+      myName.value.trim() || "自分";
+
+    const lines = [
+      "私のオリジナル家系図！",
+      ""
+    ];
+
+
+    roles.forEach(([emoji, role]) => {
+
+      let value =
+        selected[role];
+
+
+      // 「自分」を選んだ場合
+      if (value === "__SELF__") {
+
+        value = name;
+
+      }
+
+
+      lines.push(
+        `${emoji} ${role}　${value}`
+      );
+
+    });
+
+
+    lines.push(
+      "",
+      "#家系図"
+    );
+
+
+    const text =
+      lines.join("\n");
+
+
+    const url =
+      "https://twitter.com/intent/tweet?text=" +
+      encodeURIComponent(text);
+
+
+    window.open(
+      url,
+      "_blank"
+    );
+
+  });
+
+
+/* =========================
+   もう一度作る
+========================= */
+
+document
+  .getElementById("againBtn")
+  .addEventListener("click", () => {
+
+    index = 0;
+
+    selected = {};
+
+    result.classList.add("hidden");
+
+    setup.classList.remove("hidden");
+
+    showRole();
+
+  });
+
+
+/* =========================
+   開始
+========================= */
+
+fillSelect();
+
+showRole();
+
+</script>
+
+</body>
+</html>
